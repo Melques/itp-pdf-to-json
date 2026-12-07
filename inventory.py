@@ -308,6 +308,7 @@ def build(args, log, documents=None):
         dest = args.out / f"inventory-{args.engine}.json"
         count = held = questions = 0
         audit=[]
+        row_audit=[]
         with (directory / dest.name).open("w", encoding="utf-8") as out:
             out.write("[\n")
             for path in paths:
@@ -325,6 +326,10 @@ def build(args, log, documents=None):
                 page_sheet.append((page["file"],page["page"],page["status"],len(page["rows"])))
                 for row in page["rows"]:
                     desc = row["description"]
+                    rid = f"{page['sha256']}:{page['page']}:{row['row']}"
+                    row_entry = dict(id=rid,file=page["file"],page=page["page"],
+                                     row=row["row"],position=row["position"],
+                                     description=desc)
                     if (
                         not any(
                             row[k]
@@ -333,11 +338,16 @@ def build(args, log, documents=None):
                         or desc.isdigit()
                     ):
                         entry["skipped"]+=1
+                        row_entry.update(disposition="skipped",reason=(
+                            "empty OCR row" if not any(
+                                row[k] for k in ("description", "quantity_raw", "model", "unit", "position")
+                            ) else "numeric-only description"
+                        ))
+                        row_audit.append(row_entry)
                         continue
                     match = re.fullmatch(
                         r"(\d+(?:[.,]\d+)?)(\*?)", row["quantity_raw"].strip()
                     )
-                    rid = f"{page['sha256']}:{page['page']}:{row['row']}"
                     unit = UNITS.get(row["unit"].strip().lower().rstrip(".,"))
                     gates = {}
                     if not match:
@@ -360,6 +370,8 @@ def build(args, log, documents=None):
                             and not row["model"]
                         ):
                             entry["skipped"]+=1
+                            row_entry.update(disposition="skipped",reason="Qwen classified row as a section heading")
+                            row_audit.append(row_entry)
                             continue
                         name, attrs, issues = interpretation(result, desc)
                     else:
@@ -442,12 +454,17 @@ def build(args, log, documents=None):
                     if pending:
                         held += 1
                         entry["held"]+=1
+                        missing=[k for k in ("name","quantity","unit") if item[k] is None]
+                        row_entry.update(disposition="held",reason="required fields need review: "+", ".join(missing))
+                        row_audit.append(row_entry)
                         continue
                     if count:
                         out.write(",\n")
                     out.write(json.dumps(item, ensure_ascii=False))
                     count += 1
                     entry["accepted"]+=1
+                    row_entry.update(disposition="exported",reason="required fields are complete")
+                    row_audit.append(row_entry)
             evidence.validate()
             for item in evidence.new_items:
                 if count:
@@ -457,7 +474,10 @@ def build(args, log, documents=None):
             out.write("\n]\n")
         workbook.save(directory / review.name)
         report = args.out/f"audit-{args.engine}.json"
-        (directory/report.name).write_text(json.dumps(dict(pages=audit,exported=count,
+        dispositions={name:sum(r["disposition"]==name for r in row_audit)
+                      for name in ("exported","held","skipped")}
+        (directory/report.name).write_text(json.dumps(dict(pages=audit,rows=row_audit,
+                source_rows=len(row_audit),dispositions=dispositions,exported=count,
                 held=held,questions=questions,manual_positions=len(evidence.new_items)),ensure_ascii=False,indent=2),encoding="utf8")
         (directory / review.name).replace(review)
         (directory / dest.name).replace(dest)
