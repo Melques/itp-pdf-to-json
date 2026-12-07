@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -86,6 +87,18 @@ SCHEMA = object_schema(
 
 def hash_text(text):
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def publish_file(source, target):
+    source.replace(target)
+    if os.name == "nt":
+        subprocess.run(
+            ["icacls", str(target), "/inheritance:e"],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
 
 
 def parse_description(session, db, url, model, model_id, row, log):
@@ -479,7 +492,7 @@ def build(args, log, documents=None):
         (directory/report.name).write_text(json.dumps(dict(pages=audit,rows=row_audit,
                 source_rows=len(row_audit),dispositions=dispositions,exported=count,
                 held=held,questions=questions,manual_positions=len(evidence.new_items)),ensure_ascii=False,indent=2),encoding="utf8")
-        (directory / review.name).replace(review)
-        (directory / dest.name).replace(dest)
-        (directory / report.name).replace(report)
+        publish_file(directory / review.name, review)
+        publish_file(directory / dest.name, dest)
+        publish_file(directory / report.name, report)
         log.event("export", items=count, held=held, questions=questions, path=str(dest))
