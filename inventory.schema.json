@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Инвентарные карточки ИТП",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["name","quantity","unit","model","description","characteristics","source"],
+    "properties": {
+      "name": {"type":"string","minLength":1},
+      "quantity": {"type":"number","minimum":0},
+      "unit": {"type":"string","minLength":1},
+      "model": {"type":"string"},
+      "description": {"type":"string"},
+      "system": {"type":["null","string"]},
+      "characteristics": {"type":"object","additionalProperties":{
+        "type":"object","required":["value","unit"],
+        "properties":{"value":{"type":["string","number"]},"unit":{"type":"string"},
+          "quote":{"type":"string"},"source_page":{"type":"integer","minimum":1},
+          "fragment":{"type":"string"}}
+      }},
+      "source": {"type":"object","required":["file","sha256","page","position"],
+        "properties":{"file":{"type":"string"},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "page":{"type":"integer","minimum":1},"position":{"type":"string"},
+          "row":{"type":"integer","minimum":1},"fragment":{"type":["null","string"]}}}
+    }
+  }
+}

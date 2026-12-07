@@ -1,0 +1,7 @@
+.venv/
+.cache/
+output/
+__pycache__/
+*.pdf
+*.xlsx
+*.rar

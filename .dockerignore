@@ -1,0 +1,12 @@
+*
+!Dockerfile
+!requirements.txt
+!itp.py
+!engines.py
+!tables.py
+!metrics.py
+!prepare_models.py
+!benchmark.py
+!inventory.py
+!evidence.py
+!evaluate.py

@@ -1,0 +1,15 @@
+services:
+  itp:
+    build:
+      context: .
+      target: ${ITP_IMAGE_TARGET:-base}
+    volumes:
+      - ./:/input:ro
+      - ./output:/app/output
+      - ./.cache:/app/.cache
+    environment:
+      - OLLAMA_URL=http://host.docker.internal:11434
+      - QWEN_URL
+      - QWEN_KEY
+      - PADDLE_VL_URL
+      - PADDLE_VL_TOKEN
