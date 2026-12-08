@@ -47,6 +47,7 @@ def literal_row(sheet, values, link_index=None, link=None):
 
 class ProjectEvidence:
     def __init__(self, paths, workbook, edits_path):
+        self.out = paths[0].parent.parent
         self.pages={}
         self.seen=set()
         self.sheet=workbook.create_sheet("Дополнения")
@@ -100,7 +101,8 @@ class ProjectEvidence:
             # Keep even empty or lengthy pages visible and within Excel's cell size.
             text="\n".join(lines) or "Текст не распознан — проверьте изображение"
             for i in range(0,len(text),30000):
-                literal_row(context,[p["file"],p["page"],"Открыть",text[i:i+30000],p["sha256"]],2,e["image"])
+                literal_row(context,[p["file"],p["page"],"Открыть",text[i:i+30000],p["sha256"]],
+                            2,(self.out/e["image"]).resolve().as_uri())
         self.by_row={}
         for entry in self.edits:
             sha,n,rid,key,value,unit,quote,decision=entry

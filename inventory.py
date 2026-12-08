@@ -437,7 +437,7 @@ def build(args, log, documents=None):
                             sheet, value="Открыть" if row.get("fragment") else ""
                         )
                         if row.get("fragment"):
-                            link.hyperlink = row["fragment"]
+                            link.hyperlink = (args.out / row["fragment"]).resolve().as_uri()
                             link.font = Font(color="0563C1", underline="single")
                         values = [
                             rid,
@@ -463,7 +463,8 @@ def build(args, log, documents=None):
                     literal_row(register,[rid,page["file"],page["page"],row["position"],
                                 item["name"] or desc,item["model"],item["quantity"],item["unit"],
                                 "Открыть" if row.get("fragment") else "",
-                                "Требует проверки" if pending else "Выгружено"],8,row.get("fragment"))
+                                "Требует проверки" if pending else "Выгружено"],8,
+                                (args.out / row["fragment"]).resolve().as_uri() if row.get("fragment") else None)
                     if pending:
                         held += 1
                         entry["held"]+=1
