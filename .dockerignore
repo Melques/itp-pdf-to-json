@@ -10,3 +10,9 @@
 !inventory.py
 !evidence.py
 !evaluate.py
+!registry.py
+!validate_target.py
+!verify_result.py
+!inventory.schema.json
+!package_submission.py
+!engineering.py

@@ -14,6 +14,38 @@ LOCAL = ("tesseract", "easyocr", "paddle")
 REMOTE = ("qwen-api", "paddle-vl-api")
 
 
+def temperature_review(row):
+    """Flag a possible t -> 1 confusion without assuming the correct temperature."""
+    values = re.findall(r"(?<![\w.,])1\d{3,}\s*°\s*[CС]", row["description"], re.I)
+    if values:
+        row.setdefault("review_required", {}).setdefault(
+            "name", "Проверить температуру по скану: " + ", ".join(values)
+            + ". OCR мог прочитать обозначение t как цифру 1."
+        )
+    return bool(values)
+
+
+def crosscheck_temperatures(image, xs, rows, column, log):
+    """Use an independent reader on suspect description cells and retain both readings."""
+    reader = Reader("tesseract")
+    checked = 0
+    for row in rows:
+        if not temperature_review(row):
+            continue
+        left, right = xs[column:column+2]
+        _, top, _, bottom = row["bbox"]
+        crop = image.crop((left+5,top+3,right-5,bottom-3))
+        try:
+            text = " ".join(t for _,_,t in reader.words(crop,"6"))
+            row["description_crosscheck"] = dict(engine="tesseract",text=text)
+            checked += 1
+        except subprocess.CalledProcessError as error:
+            log.event("temperature_crosscheck_failed",row=row["row"],error=str(error))
+        finally:
+            crop.close()
+    log.event("temperature_crosscheck",checked=checked)
+
+
 class Reader:
     def __init__(self, engine):
         self.engine = engine
@@ -29,6 +61,8 @@ class Reader:
                 download_enabled=False,
             )
         if engine == "paddle":
+            os.environ.setdefault("PADDLE_PDX_CACHE_HOME", str(Path(".cache/paddlex").resolve()))
+            os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
             from paddleocr import TextDetection, TextRecognition
 
             root = Path(".cache/paddlex/official_models")

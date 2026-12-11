@@ -4,6 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr l
 COPY requirements.txt .
 RUN pip install --no-cache-dir --no-compile numpy opencv-python-headless pillow psutil pypdfium2 requests openpyxl
 COPY *.py ./
+COPY inventory.schema.json ./
 ENV PADDLE_PDX_CACHE_HOME=/app/.cache/paddlex PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
 ENTRYPOINT ["python","itp.py"]
 FROM base AS neural

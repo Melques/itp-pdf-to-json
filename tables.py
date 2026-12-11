@@ -53,16 +53,24 @@ def grid(image):
     ys = centers(np.count_nonzero(horizontal, axis=1) > width * 0.66)
     if len(ys) < 4:
         return None
-    # A short last sheet may leave most of the page blank before the drawing stamp.
+    # A short table may be followed by blank paper and several title-block rules.
+    # Separate those clusters before measuring the length of vertical rules.
     gaps = np.diff(ys)
-    if len(gaps) >= 3 and gaps[-1] > max(np.median(gaps[:-1]) * 3, height * 0.22):
-        ys = ys[:-1]
+    groups = np.split(np.asarray(ys), np.flatnonzero(gaps > max(np.median(gaps) * 3, height * 0.12)) + 1)
+    ys = max(groups, key=len).tolist()
+    if len(ys) < 4:
+        return None
     top, bottom = ys[0], ys[-1]
     vertical = cv2.morphologyEx(
         ink[top:bottom], cv2.MORPH_OPEN, np.ones((max(15, height // 35), 1), np.uint8)
     )
     vertical = cv2.dilate(vertical, np.ones((1, max(5, width // 400)), np.uint8))
     xs = centers(np.count_nonzero(vertical, axis=0) > (bottom - top) * 0.60)
+    coverage = np.count_nonzero(horizontal[top:bottom], axis=0)
+    support = np.flatnonzero(coverage > coverage.max() * 0.5)
+    if len(support):
+        pad = max(5, width // 400)
+        xs = [x for x in xs if support[0] - pad <= x <= support[-1] + pad]
     if len(xs) < 4:
         return None
     return xs, ys
@@ -115,7 +123,7 @@ def read_header(image, xs, ys, reader):
         "mass": ("масса",),
         "note": ("примечание",),
     }
-    for bottom in ys[:2]:
+    for bottom in ys[:(4 if len(xs) <= 5 else 2)]:
         top = max(0, bottom - round(image.height * 0.15))
         if bottom-top<8 or min(np.diff(xs))<=8:
             continue
@@ -142,12 +150,50 @@ def read_header(image, xs, ys, reader):
             found.count(key) == 1
             for key in ("description", "unit", "quantity_raw")
         ):
+            # A clipped label can be recovered from the printed 1..9 header,
+            # but only when the recognised labels agree with that layout.
+            if (
+                len(found) == len(COLUMNS)
+                and all(key.startswith("column_") or key == expected
+                        for key, expected in zip(found, COLUMNS))
+                and len(ys) > 1
+                and numbered_header(image, xs, ys[0], ys[1], reader) >= 4
+            ):
+                return list(COLUMNS)
             # Leave ambiguous optional columns available under their physical number.
             return [
                 key if found.count(key) == 1 else f"column_{i+1}"
                 for i, key in enumerate(found)
             ]
+        # Cabinet component lists omit a separate unit column. Keep their
+        # rows for review with blank units rather than dropping the table.
+        if (
+            3 <= len(found) <= 4
+            and all(found.count(key) == 1
+                    for key in ("description", "quantity_raw"))
+            and "unit" not in found
+        ):
+            return found
     return None
+
+
+def numbered_header(image, xs, top, bottom, reader):
+    """Confirm a numbered header despite an isolated OCR error or stamp."""
+    if bottom - top < 12:
+        return 0
+    correct = 0
+    conflicts = 0
+    for i, (left, right) in enumerate(zip(xs, xs[1:]), 1):
+        if right - left < 10:
+            return 0
+        cell = image.crop((left + 5, top + 5, right - 5, bottom - 5))
+        text = "".join(t for _, _, t in reader.words(cell, "10")).strip(" .|")
+        if text.isdecimal():
+            if int(text) != i:
+                conflicts += 1
+            else:
+                correct += 1
+    return correct if correct >= 4 * conflicts else 0
 
 
 def continuation_header(image,xs,ys,reader,previous):
@@ -156,16 +202,30 @@ def continuation_header(image,xs,ys,reader,previous):
     old=previous["x_relative"]
     if len(xs)!=len(old) or max(abs(x/image.width-p) for x,p in zip(xs,old))>.015:
         return None
-    bottom=ys[0]
-    if bottom<9 or bottom>image.height*.16:
+    if ys[0]>image.height*.16:
         return None
-    correct=0
-    for i,(a,b) in enumerate(zip(xs,xs[1:]),1):
-        if b-a<10:
-            return None
-        text="".join(t for _,_,t in reader.words(image.crop((a+4,0,b-4,bottom-3)),"10")).strip(" .|")
-        if text.isdecimal():
-            if int(text)!=i:
-                return None
-            correct+=1
-    return previous["columns"] if correct>=3 else None
+    # Some scans retain the rule above 1..9; others start inside that row.
+    for top,bottom in ((0,ys[0]),(ys[0],ys[1])):
+        if numbered_header(image,xs,top,bottom,reader)>=4:
+            return previous["columns"]
+    return None
+
+
+def locate_table(image, reader, previous=None):
+    """Recognise a specification upright or sideways, keeping uncertain pages."""
+    unrecognised = None
+    for rotation in (0, 270, 90):
+        candidate = image if rotation == 0 else image.rotate(rotation, expand=True)
+        bounds = grid(candidate)
+        if bounds:
+            xs, ys = bounds
+            columns = read_header(candidate, xs, ys, reader)
+            if not columns:
+                columns = continuation_header(candidate, xs, ys, reader, previous)
+            if columns:
+                return candidate, bounds, columns, rotation
+            if rotation == 0:
+                unrecognised = bounds
+        if rotation:
+            candidate.close()
+    return image, unrecognised, None, 0
