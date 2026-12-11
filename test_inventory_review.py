@@ -56,7 +56,7 @@ class ReviewGateTest(unittest.TestCase):
                     patch("inventory.parse_description") as parse, \
                     patch.dict("os.environ", {"ITP_LOCAL_LLAMA_URL": ""}):
                 build(args, MagicMock())
-            parse.assert_not_called()
+            parse.assert_called_once()
             self.assertEqual(json.loads((out / "inventory-paddle.json").read_bytes()), [])
             audit = json.loads((out / "audit-paddle.json").read_bytes())
             self.assertEqual(audit["held"], 1)

@@ -241,6 +241,8 @@ def main():
     p.add_argument("--reference", type=Path, help="Optional source-specific transcription for prepare-review")
     p.add_argument("--check-dpi", type=int, default=360, help="PDF resolution for check-ocr")
     p.add_argument("--engineering-checks", type=Path, help="check-ocr report to apply during build")
+    p.add_argument("--infer-component-units", action="store_true",
+                   help="Infer piece units for discrete components in count-only tables; retain provenance")
     args = p.parse_args()
     if args.check_dpi < args.dpi or args.check_dpi > 600:
         p.error("--check-dpi must be between --dpi and 600")

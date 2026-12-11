@@ -56,6 +56,6 @@ class EngineeringTest(unittest.TestCase):
             session.get.return_value.json.return_value={"models":[dict(name="test",digest="model")]}
             with patch("inventory.requests.Session",return_value=session), patch("inventory.parse_description") as model, patch.dict("os.environ",{"ITP_LOCAL_LLAMA_URL":""}):
                 build(args,MagicMock())
-            model.assert_not_called()
+            model.assert_called_once()
             self.assertEqual(json.loads((out/"inventory-paddle.json").read_bytes()),[])
             self.assertEqual(json.loads((out/"audit-paddle.json").read_bytes())["held"],1)

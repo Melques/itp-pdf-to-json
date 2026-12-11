@@ -79,16 +79,25 @@ def package(out, destination):
             for prop in item["characteristics"].values():
                 assert type(prop["value"]) in (str,int,float) and isinstance(prop["unit"],str)
         status.update(source=source["file"],sha256=source["sha256"],portable_links=links,
-                      source_pdf_included=False,engineering_review="pending")
+                      source_pdf_included=False,engineering_review="pending",
+                      inferred_component_units=sum(i.get("unit_source",{}).get("method")=="inferred_component_count" for i in items),
+                      source_description_names=sum(i.get("name_method")=="source_description" for i in items),
+                      empty_characteristic_cards=sum(not i["characteristics"] for i in items))
         (stage/"submission-status.json").write_text(json.dumps(status,ensure_ascii=False,indent=2),encoding="utf8")
         (stage/"START_HERE.md").write_text(
             "# Результат тестового задания\n\n"
-            "Обработан PDF «ИТП - нужно получить структуру.pdf», 86 страниц.\n\n"
-            "- Результат находится в output/itp-paddle/inventory-paddle.json, 124 карточки.\n"
+            f"Обработан PDF «{source['file']}», {status['source_pages']} страниц.\n\n"
+            f"- Результат находится в output/itp-paddle/inventory-paddle.json, {status['exported']} карточек.\n"
             "- В review-paddle.xlsx находятся вопросы и исходные OCR-данные.\n"
             "- registry-paddle.xlsx позволяет редактировать карточки и каждую характеристику.\n"
-            "- Из 286 OCR-строк 144 удержаны до проверки, 18 пропущены с причиной в audit-paddle.json.\n"
-            "- validation-target.json содержит сверку количества и единиц для 155 строк.\n\n"
+            f"- Из {status['source_rows']} OCR-строк {status['held']} удержаны до проверки, "
+            f"{status['skipped']} пропущены с причиной в audit-paddle.json.\n"
+            f"- validation-target.json содержит сверку количества и единиц для {status['checked_specification_rows']} строк.\n\n"
+            "Для отдельных компонентов единица шт. может быть выведена из поштучного количества. "
+            "Такие значения отмечены в unit_source.method как inferred_component_count и требуют подтверждения. "
+            "name_method=source_description означает полное исходное наименование. "
+            "Исходные технические сведения сохранены в description и source.context, "
+            "полнота выделения отдельных характеристик ещё требует проверки.\n\n"
             "Распакуйте архив целиком перед открытием Excel. Ссылки на сканы относительные. "
             "Исходный PDF предоставляется отдельно. Для просмотра JSON, Excel и сканов модели не требуются.\n\n"
             "Для применения исправлений установите зависимости из requirements.txt и выполните из корня проекта\n\n"

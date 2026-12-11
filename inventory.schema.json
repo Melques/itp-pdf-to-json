@@ -7,8 +7,12 @@
     "required": ["name","quantity","unit","model","description","characteristics","source"],
     "properties": {
       "name": {"type":"string","minLength":1},
+      "name_method": {"enum":["model","source_description"]},
       "quantity": {"type":"number","minimum":0},
       "unit": {"type":"string","minLength":1},
+      "unit_source": {"type":"object","required":["method"],
+        "properties":{"method":{"enum":["description","inferred_component_count","operator_review"]},
+          "quote":{"type":"string"},"question":{"type":"string"}}},
       "model": {"type":"string"},
       "description": {"type":"string"},
       "system": {"type":["null","string"]},

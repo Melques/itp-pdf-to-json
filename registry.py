@@ -149,6 +149,10 @@ def make_book(path, folder, baseline, images, overrides=None):
     choice(cards, "N", [WAIT,ACCEPT,CLARIFY])
     entries = {**baseline, **(overrides or {})}
     for rid, (item, decision, reason) in entries.items():
+        if item.get("unit_source",{}).get("method")=="inferred_component_count":
+            reason += " | Единица шт. выведена из количества отдельных компонентов. Подтвердите единицу."
+        if item.get("name_method")=="source_description":
+            reason += " | Сохранено полное исходное наименование."
         s = item["source"]
         fragment = s.get("fragment")
         url = (folder / fragment).resolve().as_uri() if fragment else None

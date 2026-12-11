@@ -80,11 +80,13 @@ class Reader:
 
     def recover_quantities(self, image, xs, rows, column=6):
         """Read isolated quantity cells that the line detector missed."""
+        from row_rules import structural_reason
         left, right = xs[column:column+2]
         pending = []
         crops = []
         for row in rows:
-            if row["quantity_raw"] or not (row["model"] or row["unit"]):
+            if (row["quantity_raw"] or structural_reason(row)
+                    or not (row["model"] or row["unit"] or row["description"])):
                 continue
             _, top, _, bottom = row["bbox"]
             pad = max(3, round((bottom - top) * 0.09))
